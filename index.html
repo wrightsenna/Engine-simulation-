@@ -1,0 +1,396 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Engine Sim">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Engine Simulation</title>
+<meta name="claude:search" content="A 3D engine simulation game. Pick car, classic, aircraft or electric motors, choose internals, timing and boost, then run them. Mismatched parts make the engine seize. A car mechanic simulator.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dfe4e8;--panel:#fff;--ink:#17232e;--mute:#566573;--hot:#f2b705;--bad:#c62f21;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#16202a;--panel:#223140;--ink:#eef2f5;--mute:#a7b6c3}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px Barlow,sans-serif;display:flex;flex-direction:column}
+#view{height:42%;position:relative;touch-action:none}canvas{display:block}
+h1{position:absolute;left:12px;top:6px;margin:0;font:700 24px 'Barlow Condensed',sans-serif;pointer-events:none}
+#msg{flex:none;margin:6px 12px;background:var(--panel);border:1px solid var(--mute);border-left:5px solid var(--hot);border-radius:4px;padding:5px 8px;height:48px;overflow:auto;font-size:12px;line-height:1.35}
+#msg.bad{border-color:var(--bad)}
+nav{display:flex;overflow-x:auto;flex:none;background:var(--panel)}
+button,select{font:600 15px Barlow,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--mute);border-radius:4px;padding:8px}
+nav button{border:0;border-bottom:4px solid transparent;border-radius:0;flex:1 0 auto}nav button.on{border-color:var(--hot)}
+main{flex:1;overflow:auto;padding:10px 12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+select,input[type=range]{width:58%}input{accent-color:var(--hot)}
+#go{flex:none;margin:8px 12px;background:var(--hot);color:#17232e;border:0;font:700 20px 'Barlow Condensed',sans-serif}
+.g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0;text-align:center}
+.g b{display:block;font:700 34px 'Barlow Condensed',sans-serif}small{color:var(--mute)}
+#mode{position:absolute;right:8px;top:6px;width:auto;z-index:2}#view.ghost{background:#04101c}#view.ghost h1{color:#cfeeff}#snd{position:absolute;right:8px;top:50px;z-index:2}
+#view{flex:none;min-height:0;min-width:0;overflow:hidden}#view h1{font-size:16px}#bar{position:absolute;right:6px;top:4px;display:flex;gap:4px;z-index:2}#bar>*{position:static!important;width:auto!important;font-size:12px!important;padding:5px 7px!important;opacity:.9}#view h1{top:34px}
+#msg{height:34px!important;margin:4px 8px!important}
+#hud{flex:none;padding:2px 8px 6px;background:var(--panel)}#hud .n{display:grid;grid-template-columns:repeat(5,1fr);text-align:center}#hud .n b{display:block;font:700 22px 'Barlow Condensed',sans-serif}#hud .c{display:flex;gap:6px;align-items:center}#hud #go{margin:0;padding:8px 10px;font-size:16px}#hud #thr{flex:1;min-width:0;width:auto}#hud button{padding:7px 11px}#hud .s{font-size:11px;color:var(--mute);text-align:center}
+nav button{font-size:13px;padding:7px 9px}
+body.full nav,body.full main{display:none}body.full #view{flex:1}
+body.land{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:'view msg' 'view nav' 'view main' 'hud main'}body.land #view{grid-area:view;height:auto}body.land #msg{grid-area:msg}body.land #hud{grid-area:hud}body.land nav{grid-area:nav}body.land main{grid-area:main}body.land.full{grid-template-columns:minmax(0,1fr) 0}body.land.full #msg{display:none}
+body.spin{position:fixed;left:0;top:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+#sl{display:none;position:absolute;right:0;top:35%;z-index:3;writing-mode:vertical-rl;font-size:11px;padding:10px 3px;background:var(--hot);color:#17232e;border:0;touch-action:none}body.land #sl{display:block}
+body.land{grid-template-columns:minmax(0,1fr) 40%;transition:grid-template-columns .3s}body.land.full{grid-template-columns:minmax(0,1fr) 0%}body.land nav,body.land main{min-width:0}body.land.full nav{display:flex;overflow:hidden}body.land.full main{display:block;padding-left:0;padding-right:0;overflow:hidden}body.land.full #msg{display:block;visibility:hidden;min-width:0;margin-left:0!important;margin-right:0!important;padding:0;border:0}
+body.land #dr{right:auto;left:0;transform:translateX(-100%)}body.land #dr.on{transform:none}body.land #tb{right:auto;left:100%}
+</style></head><body>
+<div id="view"><h1>Engine Simulation</h1><select id="mode" aria-label="View"><option value="xray">X-ray</option><option value="3d">3D x-ray</option><option value="side">2D x-ray side</option><option value="front">2D x-ray front</option><option value="solid">Full block</option></select><button id="snd">Sound on</button></div><div id="msg">Pick your parts, then start the engine. Drag to spin, pinch or scroll to zoom.</div>
+<nav id="nav"></nav><main id="main"></main><button id="go">Start engine</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const B=[['82','82 mm'],['86','86 mm'],['92','92 mm']];
+const H=Math.PI/2,LAY={1:[1,0,'Single cylinder'],2:[2,0,'Parallel twin'],3:[3,0,'Inline 3'],4:[4,0,'Inline 4'],5:[5,0,'Inline 5'],i6:[6,0,'Inline 6'],6:[6,.52,'V6'],v8:[8,.785,'V8'],v10:[10,.785,'V10'],v12:[12,.52,'V12'],v8f:[8,.785,'1940s flathead V8'],f1:[10,.785,'60s-style F1 V10'],old:[1,H,'1900s horizontal single'],f120:[6,.785,'2020 F1 V6 turbo hybrid'],ev:[1,0,'Electric motor'],rot:[9,0,'1917 rotary plane engine'],rad:[9,0,'1930s radial plane engine'],aero:[12,.52,'1940s V12 fighter engine']},OPT=Object.entries(LAY).map(([k,l])=>[k,l[2]]);
+const TABS={
+Block:[['type','Engine',OPT,'4'],['bore','Block bore',B,'86'],['crank','Crankshaft',OPT,'4'],['volts','EV battery',[['400','400 V'],['800','800 V']],'400'],['invt','EV inverter',[['0','Stock 400 V'],['1','Silicon carbide 800 V']],'0'],['cmat','Crank strength',[['0','Cast'],['1','Forged'],['2','Billet']],'0'],['stroke','Stroke',[['80','80 mm'],['86','86 mm'],['94','94 mm']],'86'],['rod','Connecting rods',[['130','130 mm'],['137','137 mm'],['143','143 mm']],'137'],['pan','Oil pan',[['stock','Stock'],['shallow','Shallow (low car)'],['deep','Deep baffled']],'stock'],['pump','Oil pump',[['0','Stock'],['1','High volume']],'0']],
+Pistons:[['pbore','Piston size',B,'86'],['ch','Pin-to-crown height',[['32','32 mm'],['29','29 mm']],'32'],['crown','Crown',[['0','Flat top'],['1.5','Dome (more compression)'],['-1.8','Dish (boost friendly)']],'0'],['pmat','Piston material',[['0','Cast'],['1','Hypereutectic'],['2','Forged']],'0'],['rbore','Ring set',B,'86'],['gap','Ring end gap',[['.15','Tight 0.15 mm'],['.35','Street 0.35 mm'],['.65','Boost 0.65 mm']],'.35'],['rmat','Ring material',[['0','Cast iron'],['1','Moly coated'],['2','Gas-nitrided steel']],'1']],
+Heads:[['gbore','Gasket bore',B,'86'],['gasket','Head gasket',[['0','Composite'],['1','Multi-layer steel']],'0'],['train','Valve train',[['flat','Flathead (side valve)'],['push','Pushrod'],['sohc','Single overhead cam'],['dohc','Twin overhead cam']],'dohc'],['valves','Valves per cylinder',[['2','2'],['4','4']],'4'],['cam','Cam profile',[['0','Mild'],['1','Street'],['2','Race']],'0'],['spring','Valve springs',[['0','Stock'],['1','Stiff']],'0']],
+Timing:[['camt','Cam timing (0 is on the mark)',[-20,20,1],0],['ign','Ignition advance °',[5,45,1],28],['fuel','Fuel',[['0','91 octane'],['1.2','98 octane'],['3','E85']],'0'],['inj','Injectors',[['0','Stock'],['1','Large']],'0'],['limit','Rev limiter rpm',[500,18000,1],6400]],
+'Add-ons':[['boost','Forced induction',[['none','None'],['turbo','Turbo'],['sc','Supercharger'],['both','Twincharged (both)']],'none'],['psi','Boost psi',[1,30,1],8],['nt','Number of turbos',[['1','Single'],['2','Twin'],['4','Quad']],'1'],['ic','Intercooler',[['0','None'],['1','Fitted']],'0'],['exh','Exhaust',[['1','Stock manifold'],['1.06','Tube headers']],'1'],['air','Intake',[['1','Stock airbox'],['1.04','Cold air']],'1'],['tb','Throttle body',[['1','Stock'],['1.04','Big bore']],'1'],['port','Head porting',[['1','Stock ports'],['1.08','Ported and polished']],'1'],['n2o','Nitrous (above 80% throttle)',[['1','None'],['1.15','Small shot'],['1.3','Big shot']],'1'],['fly','Flywheel',[['.8','Stock'],['1.6','Lightweight'],['.45','Heavy']],'.8'],['cool','Radiator',[['0','Stock'],['1','Big aluminium']],'0'],['paint','Cover colour',[['12984097','Red'],['2056120','Blue'],['1710618','Black'],['15905285','Gold']],'12984097'],['gears','Gearbox',[['4','4-speed'],['5','5-speed'],['6','6-speed']],'6'],['blades','Plane: prop blades',[['2','2'],['3','3'],['4','4']],'3'],['plen','Plane: prop length',[['.85','Short'],['1','Standard'],['1.2','Long']],'1'],['pwood','Plane: prop material',[['0','Wood'],['1','Aluminium']],'1'],['nose','Plane: spinner',[['0','None'],['13358296','Polished'],['12984097','Red']],'13358296'],['stk','Radial exhaust',[['0','Collector ring'],['1','Short stacks']],'0']],
+};
+const S={},$=id=>document.getElementById(id);
+const F=Object.fromEntries(Object.values(TABS).flat().map(f=>[f[0],f]));for(const t in TABS)delete TABS[t];
+for(const[t,k]of Object.entries({Engine:'type bore stroke paint','Bottom end':'crank cmat rod pan pump fly',Pistons:'pbore ch crown pmat rbore rmat gap',Heads:'gbore gasket port train valves cam spring','Timing & fuel':'camt ign fuel inj limit',Boost:'boost psi nt ic n2o','Air & cooling':'air tb exh cool',Gearbox:'gears',Plane:'blades plen pwood nose stk',Electric:'volts invt'}))TABS[t]=k.split(' ').map(x=>F[x]);
+for(const t in TABS)for(const f of TABS[t])S[f[0]]=f[3];
+const BASE={...S};
+function preset(k){const [bore,stroke,rod,ch,train,cam,limit,strong]={1:[92,80,137,32,'sohc',1,6400],2:[82,80,143,29,'dohc',1,6400],3:[82,86,137,32,'dohc',0,6300],4:[86,86,137,32,'dohc',1,6400],5:[82,94,130,32,'dohc',1,6800,1],i6:[86,86,137,32,'dohc',1,7000,1],6:[92,86,137,32,'dohc',1,6300],v8:[92,86,137,32,'push',1,5300],v10:[92,80,143,29,'dohc',2,7600,1],v12:[86,80,143,29,'dohc',1,7600,1],v8f:[82,94,130,32,'flat',0,4800],f1:[82,80,143,29,'dohc',2,9300,1],old:[92,94,130,32,'push',0,650],f120:[82,80,143,29,'dohc',2,9400,1],ev:[86,86,137,32,'dohc',0,16000],rot:[82,94,130,32,'push',0,1400],rad:[92,94,130,32,'push',0,2300,1],aero:[92,80,143,29,'sohc',1,3000,1]}[k];
+ Object.assign(S,BASE,{type:k,crank:k,bore,pbore:bore,rbore:bore,gbore:bore,stroke,rod,ch,train,cam,limit,valves:train=='push'||train=='flat'?'2':'4',cool:['v8','v10','v12','f1','f120','ev','aero'].includes(k)?'1':'0'});
+ if(strong)Object.assign(S,{cmat:'1',pmat:'2',spring:'1',pump:'1',pan:'deep',gasket:'1',rmat:'2'});
+ if(k=='f1')Object.assign(S,{cmat:'2',fuel:'1.2',exh:'1.06',inj:'1'})
+ if(k=='rot')S.pwood='0';
+ if(k=='aero')Object.assign(S,{boost:'sc',inj:'1',fuel:'1.2'});
+ if(k=='f120')Object.assign(S,{cmat:'2',fuel:'3',exh:'1.06',inj:'1',boost:'turbo',psi:20,ic:'1',gap:'.65'})}
+preset('4');
+let belts=[],wear={},bad=null,temp=85,tab='Engine',mode='xray',seize=null,run=false,dead=false,rpm=0,thr=0,stress=0,peak=0,ang=0;
+
+function ui(){
+ const P=['rot','rad','aero'].includes(S.type),ok=t=>t=='Plane'?P:t=='Electric'?S.type=='ev':true;if(!ok(tab))tab='Engine';
+ $('nav').innerHTML=Object.keys(TABS).filter(ok).map(t=>`<button class="${t==tab?'on':''}">${t}</button>`).join('');
+ [...$('nav').children].forEach(b=>b.onclick=()=>{tab=b.textContent;ui()});
+ const m=$('main');
+ if(tab=='Dyno'){m.innerHTML=`<label><button id="dn">Shift down</button><span>Gear <b id="gr">N</b>, <b id="sp">0</b> km/h</span><button id="up">Shift up</button></label><label>Throttle<input type="range" id="thr" max="100" value="${thr*100}"></label><div class="g"><div><b id="r">0</b><small>rpm</small></div><div><b id="h">0</b><small>horsepower</small></div><div><b id="t">0</b><small>torque Nm</small></div></div><div>Peak power <b id="p">${peak}</b> hp</div><div id="spec"></div>`;
+  $('thr').oninput=e=>thr=e.target.value/100;$('up').onclick=()=>shift(1);$('dn').onclick=()=>shift(-1);$('spec').textContent=`${(disp()).toFixed(1)} L, compression ${cr().toFixed(1)}:1`;return}
+ m.innerHTML=TABS[tab].map(([k,n,o])=>`<label>${n}${typeof o[0]=='number'?` <b id="v${k}">${S[k]}</b><input type="range" data-k="${k}" min="${o[0]}" max="${o[1]}" value="${S[k]}">`:`<select data-k="${k}">${o.map(([v,l])=>`<option value="${v}" ${v==S[k]?'selected':''}>${l}</option>`).join('')}</select>`}</label>`).join('');
+ m.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{const k=e.dataset.k;S[k]=e.value;if(k=='type'){const l=LAY[S.type];dist=15+(l[1]?l[0]/2:l[0])*2;preset(S.type);ui()}if($('v'+k))$('v'+k).textContent=e.value;stop();build();say('Parts changed. Start the engine to test it.')});
+}
+const disp=()=>Math.PI/4*(S.bore/10)**2*(S.stroke/10)*LAY[S.type][0]/1000;
+const deck=()=>212-(S.stroke/2+ +S.rod+ +S.ch);
+const cr=()=>10+ +S.crown-deck()*.45+(S.bore-86)*.05+(S.stroke-86)*.06;
+const psi=()=>S.boost=='none'?0:+S.psi;
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+
+function assembly(){
+ if(S.type=='ev')return S.volts=='800'&&S.invt=='0'?['800 V fried the stock inverter.',['inverter']]:undefined;
+ if(S.crank!=S.type)return['The crankshaft doesn’t match this block. It bound up on the first turn.',['crank','rod']];
+ if(S.pbore!=S.bore)return['Piston size doesn’t match the block bore, so the pistons jammed. Match them in Pistons.',['piston']];
+ if(S.rbore!=S.bore)return['The ring set is the wrong size and dug into the bore.',['rings']];
+ if(S.gbore!=S.bore)return['The head gasket doesn’t match the bore. Coolant filled a cylinder and locked it.',['gasket']];
+ if(deck()<0)return[`The pistons stick ${-deck()} mm out of the block and hit the head. Try a shorter rod, stroke or pin height.`,['piston','head']];
+ if((S.train=='push'||S.train=='flat')&&S.valves=='4')return['This valve train only runs 2 valves. The valve gear tangled and jammed.',['valves','pushrod']];
+ const lim=S.cam=='2'?6:S.cam=='1'?10:14;
+ if(Math.abs(S.camt)>lim)return['Cam timing is too far off the mark. The valves hit the pistons.',['valves','piston','cam']];
+ if(S.cam=='2'&&S.crown=='1.5'&&deck()<2)return['Race cam lift plus domed pistons left no valve clearance. Valves met pistons.',['valves','piston','cam']];
+}
+function running(){
+ if(bad)return[bad[0],.6,bad[1]];
+ if(S.type=='ev')return temp>118?['The windings overheated. Fit the big radiator.',1,['stator']]:undefined;
+ if(['rot','rad','aero'].includes(S.type)&&S.pwood=='0'&&rpm*S.plen>2700)return['The wooden propeller couldn’t take those revs and cracked. Fit aluminium or lower the revs.',.7,['prop','crank']];
+ if(thr>.4&&psi()>[8,18,35][S.rmat])return['Boost overpowered the piston rings. Upgrade the ring material.',.8,['rings']];
+ const p=psi(),knock=cr()+p*.3-S.fuel-(S.ic=='1'?1:0)+(S.ign-28)*.15;
+ if(S.n2o=='1.3'&&S.pmat!='2'&&thr>.8)return['The big nitrous shot melted a piston. Fit forged pistons.',.6,['piston']];
+ if(temp>118)return['It overheated and warped the head. Fit the big radiator or make less power.',1,['gasket','head']];
+ const redline=[6500,7800,9500][S.cmat]-(S.stroke==94?600:0);
+ if(rpm>redline)return['The crank and rods let go from too many revs. Fit a stronger crank or use less throttle.',1,['crank','rod']];
+ const float=S.spring=='1'?9800:(S.train=='push'?5500:S.train=='flat'?5000:6500);
+ if(rpm>float)return['Valve float: the springs couldn’t close the valves in time. Fit stiffer springs.',1.5,['valves','cam','pushrod']];
+ if(S.pan=='shallow'&&rpm>5000||S.pan=='stock'&&S.pump=='0'&&rpm>7200)return['Oil starvation spun a bearing. Use a deeper pan or bigger pump.',.6,['crank','rod','pan']];
+ if(p>[7,13,35][S.pmat]&&thr>.4)return['Boost cracked the pistons. Use stronger pistons or less boost.',.8,['piston']];
+ if(p>10&&S.gap<.5&&thr>.4)return['Ring ends butted together from heat and broke the ring lands. Open the ring gap.',.7,['rings']];
+ if(p>10&&S.gasket=='0'&&thr>.4)return['The head gasket blew under boost. Fit a multi-layer steel one.',1,['gasket']];
+ if((p>6||S.fuel=='3')&&S.inj=='0'&&thr>.4)return['The engine ran lean and melted a piston. Fit large injectors.',.7,['piston']];
+ if(knock>12&&thr>.3)return['Detonation. Use higher octane, less ignition advance, less compression or an intercooler.',.5,['piston','rod']];
+}
+function torque(){
+ if(S.type=='ev')return(S.volts=='800'?520:360)*Math.min(1,6000/Math.max(rpm,1));
+ const pk=[3500,5000,6800][S.cam]*(S.valves=='4'?1.08:.95),ve=Math.max(.35,1-((rpm-pk)/7000)**2);
+ return disp()*95*ve*(1+psi()/14.7*.75*(S.boost=='sc'?.9:Math.min(1,rpm*Math.sqrt(S.nt)/3500)*(1+(S.nt-1)*.06)))*(1+(cr()-10)*.03)*(1+S.rmat*.015)*S.exh*S.air*S.port*S.tb*(thr>.8?+S.n2o:1)*(S.valves=='4'?1.06:1)*(1-Math.abs(S.camt)*.008)*(1-Math.abs(S.ign-30)*.006)*(S.gap=='.65'&&!psi()?.96:1);
+}
+const K=[0,14,23,33,43,53,64];let gear=0,kmh=0;
+function shift(d){if(['rot','rad','aero'].includes(S.type)){say('Plane engines drive the prop directly, so there are no gears.');return}if(!run){say('Start the engine first.');return}
+ gear=Math.max(0,Math.min(+S.gears,gear+d));if(!gear)return;
+ const nr=kmh/K[gear]*1000,safe=S.type=='ev'?2e4:Math.min([6500,7800,9500][S.cmat]-(S.stroke==94?600:0),S.spring=='1'?9800:S.train=='push'?5500:S.train=='flat'?5000:6500);
+ if(nr>safe+600){rpm=nr;boom([`You shifted into gear ${gear} at ${Math.round(kmh)} km/h and over-revved it to ${Math.round(nr)} rpm.`,['valves','piston','rod','crank']],1)}}
+function stop(){gear=0;kmh=0;run=false;rpm=0;stress=0;$('go').textContent=dead?'Rebuild engine':'Start engine'}
+$('go').onclick=()=>{
+ audio();
+ if(dead){build();say('Fresh build on the stand. Fix the fault, then start it.');dead=false;stop();return}
+ if(run){stop();say('Engine off.');return}
+ build();const f=assembly();thr=0;$('thr').value=0;ui();
+ bad=f;
+ run=true;peak=0;$('go').textContent='Stop engine';say('Running. Raise the throttle to pull power.');
+};
+
+const view=$('view'),R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(R.domElement);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,200);
+sc.add(new THREE.HemisphereLight(0xffffff,0x334455,.9));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(5,10,8);sc.add(dl);const rim=new THREE.DirectionalLight(0x9ec8ff,.5);rim.position.set(-8,3,-10);sc.add(rim);
+let eng,cyl=[],parts=[],fire=[],spin=[],yaw=.7,pit=.3,dist=20;
+const mat=(c,o=1)=>new THREE.MeshStandardMaterial({color:c,metalness:.5,roughness:.4,transparent:o<1,opacity:o,depthWrite:o==1});
+function mesh(g,c,p,x=0,y=0,z=0,o){const m=new THREE.Mesh(g,mat(c,o));m.position.set(x,y,z);m.userData={c,o:o||1};p.add(m);parts.push(m);return m}
+const T=(m,tag,i)=>(m.userData.tag=tag,m.userData.i=i,m);
+function paint(){
+ const ghost=mode!='xray'&&mode!='solid';view.classList.toggle('ghost',ghost);
+ parts.forEach(m=>{const u=m.userData;m.visible=!u.shell||mode=='solid';
+  m.material=ghost?new THREE.MeshBasicMaterial({color:u.bad==2?0xff9500:u.bad?0xff3b30:0x8fd8ff,transparent:true,opacity:u.bad?.7:.13,blending:THREE.AdditiveBlending,depthWrite:false}):mat(u.c,u.o);
+  if(u.bad&&!ghost)m.material.emissive.set(u.bad==2?0x884400:0x991100);
+  if((ghost||u.bad)&&!u.line){u.line=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,30),new THREE.LineBasicMaterial({transparent:true,depthTest:false}));u.line.renderOrder=9;m.add(u.line)}
+  if(u.line){u.line.visible=ghost||!!u.bad;u.line.material.color.set(u.bad==2?0xff9500:u.bad?0xff2a1a:0x8fd8ff);u.line.material.opacity=u.bad?1:.45}})}
+const box=(a,b,c)=>{const d=[a,b,c],min=Math.min(a,b,c);if(min<.2)return new THREE.BoxGeometry(a,b,c);
+ const R=Math.min(.28,min*.3),g=new THREE.BoxGeometry(a,b,c,5,5,5),p=g.attributes.position,n=g.attributes.normal;
+ for(let i=0;i<p.count;i++){const v=[p.getX(i),p.getY(i),p.getZ(i)].map((q,k)=>{const h=d[k]/2;return[-h,-h+R*.3,-h+R,h-R,h-R*.3,h][Math.round((q/d[k]+.5)*5)]}),inner=v.map((q,k)=>Math.max(R-d[k]/2,Math.min(d[k]/2-R,q))),o=v.map((q,k)=>q-inner[k]),l=Math.hypot(...o)||1;
+  p.setXYZ(i,...inner.map((q,k)=>q+o[k]/l*R));n.setXYZ(i,o[0]/l,o[1]/l,o[2]/l)}
+ return g},cy=(r,h)=>new THREE.CylinderGeometry(r,r,h,32),tor=(r,t)=>new THREE.TorusGeometry(r,t,8,24);
+const tube=(pts,r,closed)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)),!!closed),64,r,10,!!closed);
+function snail(t,x,c){const p=[];for(let k=0;k<=20;k++){const a=k/20*6.283,R=.55+.3*k/20;p.push([x,R*Math.cos(a),R*Math.sin(a)])}p.push([x,.9,.6],[x,1,1.4]);mesh(tube(p,.27),c,t,0,0,0,.8);mesh(tor(.3,.09),0x8a949c,t,x+(x<0?-.3:.3)).rotation.y=H}
+function wheel(t,x,c){const g=new THREE.Group();g.position.x=x;t.add(g);mesh(cy(.14,.45),c,g).rotation.z=H;for(let k=0;k<11;k++){const b=new THREE.Group();b.rotation.x=k*.571;g.add(b);mesh(box(.32,.36,.035),c,b,0,.29).rotation.y=.6}spin.push([g,6])}
+function lobe(len,dir){const g=box(len,.62,.2),p=g.attributes.position;const s=new THREE.BoxGeometry(len,.62,.2,24,1,1),q=s.attributes.position;for(let j=0;j<q.count;j++){const a=q.getX(j)/len*2.4*dir,y=q.getY(j),z=q.getZ(j);q.setY(j,y*Math.cos(a)-z*Math.sin(a));q.setZ(j,y*Math.sin(a)+z*Math.cos(a))}s.computeVertexNormals();return s}
+function build(){
+ seize=null;dead=false;temp=85;belts=[];wear={};if(eng)sc.remove(eng);fire.forEach(f=>sc.remove(f));fire=[];parts=[];cyl=[];spin=[];eng=new THREE.Group();sc.add(eng);
+ if(S.type=='ev'){evModel();pose();paint();return}
+ const [n,a0]=LAY[S.type],old=S.type=='old',rot=S.type=='rot',star=rot||S.type=='rad',plane=star||S.type=='aero',skip=old||plane,v=a0>0&&!old,bx=a0>1.5&&!old,rows=star?1:v?n/2:n,rad=S.bore/80*(star?.62:1),r=S.stroke/100,L=S.rod/50,h=S.ch/50,top=212/50,len=rows*2.4;
+ const crank=new THREE.Group();eng.add(crank);spin.push([crank,rot?0:1]);const hub=new THREE.Group();eng.add(hub);if(rot)spin.push([hub,-1]);
+ T(mesh(cy(.25,len+1.4),0x8a949c,crank),'crank').rotation.z=Math.PI/2;
+ const sh=(g,y,p,x=0)=>{mesh(g,0x6d7882,p,x,y,0).userData.shell=1};
+ sh(box(len+.5,r*2+1.3,2.7),0,eng);
+ const fw=mesh(cy({'.8':1.3,'1.6':1,'.45':1.6}[S.fly],.3),[0x555d66,0x8a949c,0xf2b705][S.cmat],crank,len/2+.6);fw.rotation.z=Math.PI/2;T(fw,'crank');
+ const FR={'.8':1.3,'1.6':1,'.45':1.6}[S.fly];
+ for(let k=0;k<44;k++){const t=k*6.283/44,g=T(mesh(box(.14,.18,.14),0xc9d1d8,fw,Math.cos(t)*FR,0,Math.sin(t)*FR),'crank');g.rotation.y=-t}
+ for(let k=0;k<6;k++)T(mesh(cy(.09,.14),0x222a30,fw,Math.cos(k*1.047)*.45,.18,Math.sin(k*1.047)*.45),'crank');
+ for(let k=0;k<=rows;k++){const jx=(k-rows/2)*2.4;T(mesh(cy(.36,.3),0xe8edf0,crank,jx),'crank').rotation.z=H;
+  [-.2,.2].forEach(q=>T(mesh(cy(.42,.07),0x6b747c,crank,jx+q),'crank').rotation.z=H);
+  T(mesh(box(.34,.4,1.3),0x55606a,eng,jx,-.5),'crank');[-.48,.48].forEach(q=>T(mesh(cy(.09,.22),0xc9d1d8,eng,jx,-.75,q),'crank'))}
+ T(mesh(tor(.72,.13),0x2b3238,crank,-len/2-.3),'crank').rotation.y=H;
+ mesh(box(.32,.3,.3),0xc62f21,fw,1.1,.0,0);
+ const ends=[],PI=Math.PI,seq={1:[0],2:[0,0],3:[0,2.094,4.189],4:[0,PI,PI,0],5:[0,2.513,5.027,1.257,3.77],6:[0,4.189,2.094,2.094,4.189,0],8:[0,PI,H,3*H,3*H,H,PI,0]};
+ const ph=Array.from({length:n},(_,i)=>{const k=v?Math.floor(i/2):i,q=rows==4?[0,H,3*H,PI]:seq[rows]||seq[6];return(star?0:q[k])+(bx?(i%2?a0:-a0):0)});
+ for(let i=0;i<n;i++){
+  const a=star?i*6.283185/n:i%2?a0:-a0,x=star?0:((v?Math.floor(i/2):i)-(rows-1)/2)*2.4+(v&&i%2?.35:-(v?.35:0));
+  const bank=new THREE.Group();bank.position.x=x;bank.rotation.x=a;(rot?hub:eng).add(bank);
+  mesh(cy(rad,top-1.2),0x7f93a6,bank,0,(top+1.2)/2,0,.18);
+  sh(box(2.38,top-.6,rad*2+.4),(top+.6)/2,bank);sh(box(2.38,1.7,rad*2+.5),top+1,bank);
+  [-1,1].forEach(k=>{const z=k*(rad+.22),add=(g,col,px,py)=>{const q=mesh(g,col,bank,px,py,z);q.userData.shell=1;return q};
+   [-.75,0,.75].forEach(px=>add(box(.2,top-.9,.22),0x77828c,px,(top+.7)/2));
+   add(box(2.3,.22,.26),0x77828c,0,top+.12);
+   [-.38,.38].forEach(px=>add(cy(.2,.12),0xc9a24a,px,top-1.1).rotation.x=H);
+   [-.9,-.3,.3,.9].forEach(px=>add(cy(.08,.2),0x2b3238,px,top+.12).rotation.x=H)});
+  const gs=new THREE.Shape(),w2=rad*1.1,hole=(x,y,R)=>{const h=new THREE.Path();h.absarc(x,y,R,0,6.283,true);gs.holes.push(h)};
+  gs.moveTo(-w2+.2,-w2);gs.lineTo(w2-.2,-w2);gs.quadraticCurveTo(w2,-w2,w2,-w2+.2);gs.lineTo(w2,w2-.2);gs.quadraticCurveTo(w2,w2,w2-.2,w2);gs.lineTo(-w2+.2,w2);gs.quadraticCurveTo(-w2,w2,-w2,w2-.2);gs.lineTo(-w2,-w2+.2);gs.quadraticCurveTo(-w2,-w2,-w2+.2,-w2);
+  hole(0,0,rad*.98);[-1,1].forEach(j=>[-1,1].forEach(k=>{hole(j*rad*.9,k*rad*.9,.09);hole(j*rad*.55,k*rad*.96,.05)}));
+  const gg=new THREE.ExtrudeGeometry(gs,{depth:.07,bevelEnabled:false,curveSegments:24});gg.rotateX(H);T(mesh(gg,0xc87a3c,bank,0,top+.14),'gasket',i);
+  T(mesh(tor(rad*1.01,.045),0xe8edf0,bank,0,top+.11),'gasket',i).rotation.x=H;
+  const pis=new THREE.Group();bank.add(pis);
+  T(mesh(cy(rad*.95,h+.2),[0x9aa3ab,0xc3ccd3,0xe8edf0][S.pmat],pis,0,h/2-.1),'piston',i);
+  for(let k=0;k<3;k++)T(mesh(cy(rad*.98,.05),[0x333333,0xd0d0d8,0xf2b705][S.rmat],pis,0,h-.12-k*.13),'rings',i);
+  if(S.crown!='0')mesh(cy(rad*.5,.14),S.crown>0?0xe8edf0:0x333a40,pis,0,h+.01);
+  const rod=T(mesh(box(.22,L,.3),0xb08d57,bank),'rod',i);
+  const pin=T(mesh(cy(.24,.6),0x6b747c,bank),'crank',i);pin.rotation.z=Math.PI/2;
+  T(mesh(box(rad*2.2,.7,rad*2.2),0x4d6a85,bank,0,top+.55,0,.45),'head',i);
+  const valves=[];const nv=+S.valves;
+  const L3=a=>new THREE.LatheGeometry(a.map(([x,y])=>new THREE.Vector2(x,y)),24);
+  for(let k=0;k<nv;k++){const g=new THREE.Group(),fl=S.train=='flat',intake=k<nv/2,px=fl?(k?.35:-.35):nv==4?(k%2?.35:-.35):0,pz=fl?-(a0?Math.sign(a):-1)*(rad+.32):intake?-.4:.4,y0=fl?top-.05:top+.15;bank.add(g);g.position.set(px,y0,pz);if(fl)g.rotation.x=Math.PI;
+   T(mesh(L3([[0,-.04],[.21,-.04],[.24,0],[.2,.04],[.09,.11],[.05,.24],[.05,1],[.075,1.02],[.05,1.05],[.05,1.1],[0,1.1]]),intake?0x8fc3e8:0xe0906a,g),'valves',i);
+   T(mesh(cy(.17,.07),0xdfe6ec,g,0,.95),'valves',i);T(mesh(tor(.24,.035),0xc9a24a,bank,px,fl?top-.02:top+.12,pz),'valves',i).rotation.x=H;
+   const hx=Array.from({length:61},(_,j)=>[.14*Math.cos(j*.524),j*.0072,.14*Math.sin(j*.524)]),spring=T(mesh(tube(hx,.028),0x55c270,bank,px,fl?top-1.05:top+.62,pz),'valves',i);
+   valves.push([g,intake,y0,fl?-1:1,spring])}
+  const cams=S.train=='dohc'?[-.6,.6]:S.train=='sohc'?[0]:[];
+  cams.forEach(z=>{const c=new THREE.Group();c.position.set(0,top+1.35,z);bank.add(c);T(mesh(cy(.12,2.2),0x888888,c),'cam',i).rotation.z=Math.PI/2;T(mesh(box(.4,.22,.5+S.cam*.08),0xf2b705,c,0,.08),'cam',i);spin.push([c,.5])});
+  if(S.train=='push')T(mesh(cy(.06,top),0xf2b705,bank,0,top/2+1,rad+.15),'pushrod',i);
+  [-L/2,L/2].forEach((y,k)=>T(mesh(tor(k?.18:.3,.09),0xb08d57,rod,0,y),'rod',i).rotation.y=H);
+  T(mesh(cy(.13,rad*1.8),0xdddddd,pis,0,.05),'piston',i).rotation.z=H;
+  T(mesh(cy(.09,.7),0xf4f4f4,bank,0,top+1.25),'head',i);T(mesh(cy(.15,.18),0x8a949c,bank,0,top+.95),'head',i);
+  
+  if(star?i==0:!v||i%2==0){const w=new THREE.Group();w.rotation.x=ph[i]+(v?a:0);w.position.x=v?x+.35:x;crank.add(w);const sh2=new THREE.Shape(),R=r+.5;sh2.absarc(0,r,.34,0,Math.PI);sh2.lineTo(-.3,0);sh2.absarc(0,0,R,3.5,5.92);sh2.lineTo(.3,0);
+   [-.42,.42].forEach(o=>{const g=new THREE.ExtrudeGeometry(sh2,{depth:.14,bevelThickness:.05,bevelSize:.05,bevelSegments:2,curveSegments:20});g.translate(0,0,-.07);g.rotateY(Math.PI/2);T(mesh(g,0x9aa6b0,w,o),'crank');
+    T(mesh(tor(.27,.045),0xdfe6ec,w,o*.72,r),'crank').rotation.y=H;T(mesh(cy(.09,.2),0x333a40,w,o,-r*.6-.15),'crank').rotation.z=H})}
+  const o=a0?Math.sign(a):-1,py=bx?2.6:v?212/50*Math.cos(a0)+1.6:top+1.7,pz=v?0:1.9,ly=py*Math.cos(a)+pz*Math.sin(a),lz=pz*Math.cos(a)-py*Math.sin(a);
+  if(!skip&&i<(v?2:1)){const L2=(rows-1)*2.4+.7,y=top-2.4,q=o*(rad+1);mesh(tube([[0,y,q],[L2/2,y,q],[L2,y,q],[L2+.8,y-.2,q]],.3),0x8b6a52,bank);const e=L2+.8;ends.push([x+e,(y-.2)*Math.cos(a)-q*Math.sin(a),(y-.2)*Math.sin(a)+q*Math.cos(a)])}
+  if(!skip)mesh(tube([[0,top+.5,o*rad],[0,top+.3,o*(rad+.8)],[0,top-1.4,o*(rad+1)],[.7,top-2.4,o*(rad+1)]],S.exh=='1'?.17:.23),S.exh=='1'?0x8b5a3c:0xdfe6ec,bank);
+  if(S.type=='f1'&&S.boost!='sc'&&S.boost!='both'){const vs=mesh(new THREE.LatheGeometry([[.2,0],[.2,.9],[.25,1.2],[.36,1.38],[.42,1.4]].map(p=>new THREE.Vector2(...p)),24),0xe8edf0,bank,0,top+.9,-o*(rad+.35));vs.material.side=2}
+  if(!skip&&S.type!='f1'&&S.boost!='sc'&&S.boost!='both')mesh(tube([[0,top+.5,-o*rad],[0,(top+.8+ly)/2,-o*(rad+.6)],[0,ly,lz]],S.port=='1'?.17:.23),0x9fb0bd,bank,0,0,0,.8);
+  [-1,1].forEach(j=>[-1,1].forEach(k=>T(mesh(cy(.08,.3),0x2b3238,bank,j*rad*.9,top+1,k*rad*.9),'head',i)));
+  if(!skip)mesh(tube([[0,top+1.55,0],[.5,top+2,o*.5],[1,top+1,o*(rad+.3)]],.045),0x111111,bank);
+  mesh(box(rad*1.7,.25,rad*1.5),+S.paint,bank,0,top+1.95).userData.shell=1;
+  const glow=(g,c)=>{const f=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));f.visible=false;bank.add(f);return f},flash=glow(cy(rad*.9,1),0xff8a1e),spark=glow(new THREE.SphereGeometry(.22,10,8),0xffffff);spark.position.y=top;flash.userData={spark,top,h};
+  if(star)for(let k=0;k<6;k++)mesh(tor(rad+.16+k*.015,.045),0x55606a,bank,0,2.2+k*.34).rotation.x=H;
+  if(S.type=='aero'||S.type=='rad'&&S.stk=='1')mesh(tube([[0,top+.3,o*rad],[.2,top+.1,o*(rad+.7)],[.9,top-.2,o*(rad+.8)]],.22),0x8b6a52,bank);
+  cyl.push({flash,a,pis,rod,pin,valves,r,L,ph:ph[i],fire:i<Math.ceil(n/2)?0:2*Math.PI});
+ }
+ const k0=parts.length,d={shallow:.5,stock:1,deep:1.7}[S.pan];
+ for(let k=0;k<7;k++)T(mesh(box(.1,d*.8,2.8),0x56636f,eng,(k/6-.5)*len*.9,-r-.6-d/2),'pan');
+ const fx=-len/2-.55,pul=(y,z,R,k,px=fx)=>{const g=new THREE.Group();g.position.set(px,y,z);mesh(box(.3,.14,.14),0xc62f21,g,0,R*.75);eng.add(g);mesh(cy(R,.25),0xc9d1d8,g).rotation.z=H;mesh(box(.28,R*1.7,.12),0x333a40,g);spin.push([g,k])},belt=(c,px=fx)=>{const p=c.flatMap(([y,z,R])=>Array.from({length:40},(_,k)=>[y+(R+.05)*Math.cos(k*.157),z+(R+.05)*Math.sin(k*.157)])).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),
+  half=q=>{const h=[];for(const P of q){while(h.length>1){const[A,B]=h.slice(-2);if((B[0]-A[0])*(P[1]-A[1])-(B[1]-A[1])*(P[0]-A[0])>0)break;h.pop()}h.push(P)}h.pop();return h},hull=[...half(p),...half([...p].reverse())],path=new THREE.CurvePath();
+  hull.forEach(([y,z],k)=>{const[y2,z2]=hull[(k+1)%hull.length];path.add(new THREE.LineCurve3(new THREE.Vector3(px,y,z),new THREE.Vector3(px,y2,z2)))});
+  mesh(new THREE.TubeGeometry(path,240,.06,6,true),0x1a1a1a,eng);const marks=Array.from({length:14},()=>mesh(new THREE.SphereGeometry(.09,6,6),0xf2b705,eng));belts.push({path,marks,R:c[0][2],len:path.getLength()})};
+ pul(0,0,.28,1);
+ if(S.train!='push'&&S.train!='flat'){const pts=[[0,0,.28]];(v?[-a0,a0]:[0]).forEach(a=>(S.train=='dohc'?[-.6,.6]:[0]).forEach(z=>{const y=212/50+1.35,p=[y*Math.cos(a)-z*Math.sin(a),y*Math.sin(a)+z*Math.cos(a)];pul(...p,.55,.5);pts.push([...p,.55]);mesh(cy(.12,1.6),0x888888,eng,fx+.8,...p).rotation.z=H}));belt(pts)}
+ T(mesh(box(len+.4,d,2.6),0x37424c,eng,0,-r-.6-d/2,0,.75),'pan');
+ if(S.boost=='turbo'||S.boost=='both')for(let j=0;j<S.nt;j++){const t=new THREE.Group();t.position.set(S.nt==4?(j<2?-2.4:2.4):0,bx?4:v?6.8:3.4,S.nt==1?(S.boost=='both'?4:v?0:3):(j%2?-3.8:3.8));eng.add(t);
+  snail(t,-.7,0xc9d1d8);snail(t,.7,0x8b4a32);wheel(t,-.75,0xe8edf0);wheel(t,.75,0xd98a4a);
+  mesh(cy(.35,.9),0x6b747c,t).rotation.z=H;for(let k=-2;k<3;k++)mesh(tor(.38,.035),0x8a949c,t,k*.16).rotation.y=H;
+  mesh(cy(.28,.2),0xc62f21,t,0,-.55,.7);mesh(cy(.05,.7),0xdddddd,t,.35,-.3,.55).rotation.z=1;
+  mesh(tube([[-.7,1,1.4],[-1.5,1.8,.8],[-1.8,1.6,-.6],[-1,v?-.8:1.4,v?0:-2.6]],.22),0x4aa3df,eng.children.includes(t)?t:eng,0,0,0,.7);
+  mesh(tube([[1.05,0,0],[2,0,0],[2.6,-1,.4],[2.8,-3,.6]],.3),0x8b4a32,t)}
+ if(S.boost=='sc'||S.boost=='both'){const y=bx?3:v?5.6:7,w=Math.max(2,len*.7);mesh(box(w,1.2,1.7),0xc9d1d8,eng,0,y,0,.4);
+  for(let k=0;k<9;k++)mesh(box(.09,1.35,1.85),0x9aa3ab,eng,(k/8-.5)*w*.95,y,0,.22);
+  [-.36,.36].forEach((z,i)=>{const g=new THREE.Group();g.position.set(0,y,z);eng.add(g);[0,2.094,4.189].forEach(a=>{const b=new THREE.Group();b.rotation.x=a;g.add(b);mesh(lobe(w*.95,i?-1:1),0x8f2f8f,b,0,.14)});spin.push([g,i?-2:2])});
+  mesh(cy(.2,-fx-w/2),0x8a949c,eng,(fx-w/2)/2,y).rotation.z=H;pul(0,0,.9,1,fx-.4);pul(y,0,.45,2,fx-.4);belt([[0,0,.9],[y,0,.45]],fx-.4);
+  mesh(box(w*.6,.4,1.1),0xc62f21,eng,0,y+.8)}
+ if(S.ic=='1')mesh(box(.3,2.2,3),0x9fb3c4,eng,-len/2-2.2,2.5,0);
+ if(S.ic=='1')for(let k=0;k<8;k++)mesh(box(.4,.08,3.1),0x6b747c,eng,-len/2-2.2,1.6+k*.26);
+ const py=bx?2.6:v?212/50*Math.cos(a0)+1.6:212/50+1.7,pz=v?0:1.9;
+ if(S.type!='f1'&&S.boost!='sc'&&S.boost!='both'){mesh(cy(.45,len),+S.paint,eng,0,py,pz).rotation.z=H;mesh(cy(S.tb=='1'?.3:.42,.6),0xc9d1d8,eng,len/2+.3,py,pz).rotation.z=H}
+ mesh(cy(.55,.7),0xb8c2ca,eng,-len/2+.3,.6,2).rotation.z=H;pul(0,0,.6,1,fx-.4);pul(.6,2,.3,2,fx-.4);belt([[0,0,.6],[.6,2,.3]],fx-.4);
+ mesh(cy(.4,1.3),0x39444d,eng,len/2-.6,-.5,2).rotation.z=H;
+ mesh(cy(.35,.8),0x2364c6,eng,0,-.4,-1.8).rotation.x=H;
+ mesh(cy(.6,.4),0x8a949c,eng,-len/2-.2,1.5,0).rotation.z=H;
+ const mx=len/2+4.2,turbo=S.boost=='turbo'||S.boost=='both',tp=[S.nt==4?-2.4:0,bx?4:v?6.8:3.4,S.nt==1?(S.boost=='both'?4:v?0:3):-3.8],inlet=[mx-1.5,-2.8,0];
+ mesh(cy(.75,2.6),0x9aa3ab,eng,mx,-2.8,0).rotation.z=H;mesh(tube([[mx+1.3,-2.8,0],[mx+2.4,-2.8,0],[mx+3.2,-2.5,0]],.25),0x777f87,eng);
+ ends.forEach(([ex,ey,ez])=>mesh(tube(turbo?[[ex,ey,ez],[ex+.6,(ey+tp[1])/2,(ez+tp[2])/2],[tp[0]+1,tp[1],tp[2]]]:[[ex,ey,ez],[ex+.8,(ey-2.8)/2,ez*.6],inlet],.3),0x8b6a52,eng));
+ if(turbo)mesh(tube([[tp[0]+2.8,tp[1]-3,tp[2]+.6],[len/2+2,-2,tp[2]/2],inlet],.3),0x8b6a52,eng);
+ const g0x=len/2+1.2,bell=mesh(new THREE.CylinderGeometry(.9,1.9,1.1,32),0x9aa3ab,eng,g0x,0,0,.35);bell.rotation.z=H;
+ mesh(box(2.6,1.9,1.9),0x8a949c,eng,g0x+1.8,0,0,.3);
+ [[0,.25],[.7,-.65]].forEach(([y,k],j)=>{const g=new THREE.Group();g.position.set(g0x+1.8,.25-y,0);eng.add(g);mesh(cy(.13,3),0xdfe6ec,g).rotation.z=H;for(let n=0;n<5;n++){const R=j?.46-n*.05:.2+n*.05;mesh(tor(R,.07),0xc9a24a,g,-1+n*.45).rotation.y=H;mesh(box(.12,R*1.8,.09),0xc9a24a,g,-1+n*.45)}spin.push([g,j?-1.3:1])});
+ mesh(cy(.22,1),0xc9d1d8,eng,g0x+3.5,.25).rotation.z=H;mesh(tor(.45,.1),0x333a40,eng,g0x+4,.25).rotation.y=H;
+ mesh(cy(.07,1.6),0xc9d1d8,eng,g0x+1.8,1.7);mesh(new THREE.SphereGeometry(.22,16,12),0x151515,eng,g0x+1.8,2.55);
+ for(let k=0;k<10;k++)mesh(cy(.08,.18),0x2b3238,eng,g0x-.5,1.7*Math.cos(k*.628),1.7*Math.sin(k*.628)).rotation.z=H;
+ [-1,1].forEach(k=>{mesh(box(1,.25,1),0x55606a,eng,0,-.3,k*1.8);mesh(cy(.35,.4),0x151515,eng,0,-.65,k*2.1)});
+ mesh(tube([[.6,-.5,1.3],[.9,1.5,2],[1,3.2,2.1]],.05),0xc9d1d8,eng);mesh(tor(.16,.05),0xf2b705,eng,1,3.35,2.1);
+ mesh(cy(.45,.7),0x1d2226,eng,-len/2+.2,v?2.6:3,v?0:2);mesh(cy(.2,.4),0xc62f21,eng,-len/2+.2,v?3.1:3.5,v?0:2);
+ const pipe=(p,c)=>{mesh(tube(p,.28),c,eng);[0,p.length-1].forEach(i=>mesh(tor(.31,.06),0xdfe6ec,eng,...p[i]).rotation.y=H)},tb=[len/2+.6,py,pz];
+ if(turbo){const ic=[-len/2-2.2,2.5,0];pipe([[tp[0]-.7,tp[1]+1,tp[2]+1.4],[-len/2-1,tp[1]+1.4,tp[2]+1.2],ic],0xc9d1d8);if(S.boost=='turbo')pipe([ic,[-len/2-1,py+.8,pz+2],[len/2,py+.8,pz+2],[len/2+1.4,py+.3,pz+1],tb],0x2364c6)}
+ else if(S.boost=='none'&&S.type!='f1'){const f=[len/2+2.8,py+.5,pz+2.2];pipe([tb,[len/2+1.9,py+.2,pz+.3],[len/2+2.6,py+.4,pz+1.3],f],0x1c1c1c);const q=mesh(new THREE.CylinderGeometry(.45,.8,1.2,24),0xc62f21,eng,...f);q.rotation.x=H}
+ if(S.type=='f120'){mesh(cy(.65,1.1),0x2364c6,eng,-len/2-.2,-.2,-2.2).rotation.z=H;mesh(box(2,.7,1.2),0x39444d,eng,0,-.4,-3.6);mesh(tube([[-len/2,0,-2.2],[-len/2+1,.8,-3],[0,0,-3.6]],.13),0xff7a00,eng)}
+ const rx=-len/2-3.2,big=S.cool=='1';mesh(box(big?.6:.35,big?5:3.8,big?5:3.8),0x4a5864,eng,rx,2,0,.45);
+ const fan=new THREE.Group();fan.position.set(rx+.55,2,0);eng.add(fan);for(let k=0;k<5;k++){const b=new THREE.Group();b.rotation.x=k*1.257;fan.add(b);mesh(box(.08,1.3,.55),0x222222,b,0,.75).rotation.y=.4}spin.push([fan,2]);
+ [[4.2,1],[.2,-1]].forEach(([y,s])=>mesh(tube([[rx,y,s],[rx+1.4,y+.3,s],[-len/2,y>2?3:1,s*.5]],.2),0x1c1c1c,eng));
+ if(S.n2o!='1'){mesh(cy(.6,3),0x2364c6,eng,len/2+2,1,-2);mesh(cy(.25,.4),0xc9d1d8,eng,len/2+2,2.7,-2);mesh(tube([[len/2+2,2.9,-2],[len/2+1.5,py+1,0],[len/2+.6,py,pz]],.07),0x4aa3df,eng)}
+ if(S.air!='1')mesh(cy(.6,1.2),0xc62f21,eng,len/2+.6,v?6:5.6,0).rotation.z=Math.PI/2;
+ if(plane){parts.splice(k0).forEach(m=>m.parent.remove(m));belts=[];
+  const px=-len/2-2,L=7.4*S.plen,g=new THREE.Group();g.position.x=px;eng.add(g);spin.push([g,rot?-1:1]);
+  mesh(cy(.4,2),0xc9d1d8,eng,px+1,0).rotation.z=H;T(mesh(cy(.8,.6),0x55606a,g),'prop').rotation.z=H;
+  for(let k=0;k<+S.blades;k++){const b=new THREE.Group();b.rotation.x=k*6.283/S.blades;g.add(b);const col=S.pwood=='0'?0x9a6a36:0xb8c2ca,q=T(mesh(new THREE.SphereGeometry(1,24,16),col,b,0,L/2+.4),'prop');q.scale.set(.12,L/2,.62);q.rotation.y=.45;const tip=T(mesh(box(.14,.35,.7),0xf2b705,b,0,L+.1),'prop');tip.rotation.y=.45}
+  if(S.nose!='0')T(mesh(new THREE.ConeGeometry(.85,1.8,32),+S.nose,g,-1.1),'prop').rotation.z=H;
+  if(S.type=='rad'&&S.stk=='0'){mesh(tor(2.3,.3),0x8b6a52,eng,1.4).rotation.y=H;mesh(tube([[1.4,-2.3,0],[2.5,-2.8,.3],[5,-2.8,.5]],.35),0x8b6a52,eng)}
+  if(S.type=='aero'){mesh(cy(1.2,1),0x8a949c,eng,len/2+1.4,1.5).rotation.z=H;mesh(tube([[len/2+1.4,2.7,0],[len/2,4.8,0],[-len/2,4.8,0]],.35),0x9fb0bd,eng)}
+  [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([y,z])=>mesh(tube([[len/2,y,z],[len/2+3.5,y*2.6,z*2.6]],.12),0x2b3238,eng));
+  [-1,1].forEach(z=>mesh(box(.25,5.6,.25),0x2b3238,eng,len/2+3.5,0,z*2.6))}
+ if(old){parts.splice(k0).forEach(m=>m.parent.remove(m));belts=[];
+  [-2,2].forEach(px=>{const g=new THREE.Group();g.position.x=px;eng.add(g);spin.push([g,1]);mesh(tor(3.1,.3),0x7a1f18,g).rotation.y=H;mesh(cy(.6,.6),0x2b2b2b,g).rotation.z=H;for(let k=0;k<6;k++){const s=new THREE.Group();s.rotation.x=k*1.047;g.add(s);mesh(box(.25,2.7,.3),0x7a1f18,s,0,1.6)}});
+  [-1.5,1.5].forEach(px=>mesh(box(.6,.6,11),0x6b4a2b,eng,px,-3.6,-1.5));
+  mesh(box(2,1.4,2.4),0x3f5a46,eng,0,1.4,-3,.6);mesh(cy(.7,1.8),0xc9a24a,eng,0,-2.3,-4.5).rotation.z=H;
+  mesh(tube([[0,.3,-5],[0,1.5,-6],[0,5,-6]],.28),0x5a3d2e,eng);mesh(tube([[0,-1.7,-4.5],[1,-.5,-5],[0,0,-5]],.08),0xc9a24a,eng)}
+ pose();paint();
+}
+function evModel(){
+ const X=(m)=>{m.rotation.z=H;return m};
+ T(X(mesh(cy(2.4,4),0x8fa0b0,eng,0,1,0,.2)),'stator');for(let k=0;k<11;k++)X(mesh(tor(2.45,.07),0x9aa3ab,eng,-2+k*.4,1)).rotation.set(0,H,0);
+ for(let k=0;k<12;k++){const a=k*.5236;for(let j=0;j<5;j++)T(mesh(box(3.2,.14,.55),0xc8702f,eng,0,1+Math.cos(a)*(1.65+j*.1),Math.sin(a)*(1.65+j*.1)),'stator').rotation.x=a}
+ const g=new THREE.Group();g.position.y=1;eng.add(g);spin.push([g,1]);T(X(mesh(cy(.3,6.5),0xdfe6ec,g)),'rotor');T(X(mesh(cy(1.15,3),0x555d66,g)),'rotor');
+ for(let k=0;k<8;k++){const a=k*.785;T(mesh(box(3.05,.18,.6),k%2?0xc62f21:0x2364c6,g,0,Math.cos(a)*1.22,Math.sin(a)*1.22),'rotor').rotation.x=a}
+ T(mesh(box(3,1,2.4),0x39444d,eng,0,4.2),'inverter');for(let k=0;k<9;k++)mesh(box(.12,.4,2.2),0x9aa3ab,eng,-1.2+k*.3,4.8);
+ mesh(box(8,.9,5),0x1d2a36,eng,0,-2.4,0,.8);for(let k=0;k<14;k++)mesh(box(.4,.3,4.4),0x2f8f5b,eng,-3.4+k*.52,-1.8);
+ [-.6,0,.6].forEach(q=>mesh(tube([[q,4,1.2],[q,3.2,2.8],[q,1.8,2.4]],.14),0xff7a00,eng));mesh(tube([[-1.5,4,0],[-4,3,0],[-3.5,-2,0]],.2),0xff7a00,eng)}
+function pose(){
+ spin.forEach(([o,k])=>o.rotation.x=ang*k);
+ belts.forEach(b=>b.marks.forEach((m,k)=>m.position.copy(b.path.getPointAt(((ang*b.R/b.len+k/14)%1+1)%1))));
+ cyl.forEach(c=>{const t=ang+c.ph-c.a,py=c.r*Math.cos(t),pz=c.r*Math.sin(t),y=py+Math.sqrt(c.L*c.L-pz*pz);
+  c.pis.position.y=y;c.pin.position.set(0,py,pz);c.rod.position.set(0,(y+py)/2,pz/2);c.rod.rotation.x=Math.atan2(-pz,y-py);
+  const cyc=((t+c.fire+S.camt*Math.PI/180)%(4*Math.PI)+4*Math.PI)%(4*Math.PI)/Math.PI;c.cyc=cyc;
+  const u=c.flash.userData,k=Math.floor(cyc)%4,fr=cyc%1,crown=y+u.h,gap=Math.max(.08,u.top-crown);
+  c.flash.visible=run;u.spark.visible=run&&k==2&&fr<.25;c.flash.scale.y=gap;c.flash.position.y=crown+gap/2;
+  c.flash.material.color.set([0x2a7fd0,0x8a50d0,fr<.3?0xfff0a0:fr<.65?0xff8a1e:0xd03010,0x666666][k]);c.flash.material.opacity=k==2?.95-fr*.6:k==1?.15+fr*.3:.22;
+  c.valves.forEach(([g,intake,y0,dir,sp])=>{const s=intake?0:3,l=cyc>s&&cyc<s+1?Math.sin((cyc-s)*Math.PI):0;const mv=l*(.2+S.cam*.08);g.position.y=y0-dir*mv;sp.scale.y=1-mv*.6})});
+}
+const NAME={crank:'crankshaft and bearings',rod:'connecting rod',piston:'piston',rings:'piston rings',head:'cylinder head',gasket:'head gasket',valves:'valves',cam:'camshaft',pushrod:'pushrod',pan:'oil pan',prop:'propeller',rotor:'rotor',stator:'stator windings',inverter:'inverter'};
+function boom([why,tags],one){
+ const s={t:0,d:run?2.8:1.4,stage:0,sp:run?rpm/1000*5:9,r:run?Math.round(rpm):250},n=one?Math.floor(Math.random()*LAY[S.type][0]):null;
+ stop();seize=s;rpm=s.r;dead=true;$('go').textContent='Rebuild engine';
+ const bad=parts.filter(m=>{const u=m.userData;return u.bad=tags.includes(u.tag)&&(n==null||u.i==null||u.i==n)});
+ const names=[...new Set(bad.map(m=>NAME[m.userData.tag]))].join(', ');
+ say(`Engine seized. ${why} Outlined in red: ${names}${n==null?'':' (cylinder '+(n+1)+' or shared parts)'}.`,true);
+ s.tags=tags;s.n=n;bang();paint();eng.updateMatrixWorld(true);
+ const at=new THREE.Vector3(0,3,0);if(bad.length)bad[0].getWorldPosition(at);
+ for(let i=0;i<24;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.25,8,8),new THREE.MeshBasicMaterial({color:0x8a8a8a,transparent:true,depthWrite:false}));f.position.copy(at);f.userData={age:-i*.12};f.visible=false;sc.add(f);fire.push(f)}
+}
+const NEAR={prop:['crank'],piston:['rod','head','rings'],rod:['crank','pan','piston'],rings:['piston'],gasket:['head'],head:['valves','gasket'],valves:['piston','cam'],cam:['valves','pushrod'],pushrod:['valves'],crank:['rod','pan'],pan:['crank']};
+const rnd=k=>(Math.random()-.5)*k;
+function spread(s){const next=[...new Set(s.tags.flatMap(t=>NEAR[t]||[]))],hit=parts.filter(m=>{const u=m.userData;return !u.bad&&next.includes(u.tag)&&(s.n==null||u.i==null||u.i==s.n)});s.tags=next;if(!hit.length)return;
+ hit.forEach(m=>{m.userData.bad=2;m.rotation.x+=rnd(.4);m.position.x+=rnd(.15)});paint();eng.updateMatrixWorld(true);
+ const at=hit[0].getWorldPosition(new THREE.Vector3());
+ for(let i=0;i<14;i++){const f=new THREE.Mesh(box(.2,.12,.25),mat(i%3?0x8a949c:0xff7a00));f.position.copy(at);f.userData={v:new THREE.Vector3(rnd(9),Math.random()*8,rnd(9))};sc.add(f);fire.push(f)}
+ bang();$('msg').textContent+=' Damage spread (orange): '+[...new Set(hit.map(m=>NAME[m.userData.tag]))].join(', ')+'.'}
+let AC,vol,lp,o1,o2,wh,wv,muted=false;
+function audio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(AC){AC.resume();return}AC=new C();lp=AC.createBiquadFilter();vol=AC.createGain();wv=AC.createGain();vol.gain.value=wv.gain.value=0;lp.connect(vol);vol.connect(AC.destination);wv.connect(AC.destination);
+ const osc=(type,to)=>{const o=AC.createOscillator();o.type=type;o.connect(to);o.start();return o};o1=osc('sawtooth',lp);o2=osc('square',lp);wh=osc('sine',wv)}
+function sound(){if(!AC)return;const t=AC.currentTime,on=(run||seize)&&!muted,f=Math.max(28,S.type=='ev'?200+rpm*.12:rpm/60*LAY[S.type][0]/2),set=(p,x)=>p.setTargetAtTime(x,t,.03);
+ set(o1.frequency,f);set(o2.frequency,f*.503);set(lp.frequency,250+rpm*.12+thr*1500);set(vol.gain,on?(.07+thr*.09)*(stress&&Math.random()<.2?2:1):0);
+ set(wh.frequency,500+rpm*(S.boost=='sc'?.35:.7));set(wv.gain,on&&S.boost!='none'?.025*thr:0)}
+function bang(){if(!AC||muted)return;const n=AC.sampleRate*.6,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/n*9)+Math.sin(i*.11)*Math.exp(-i/n*14);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.4;s.connect(g);g.connect(AC.destination);s.start()}
+$('snd').onpointerdown=e=>e.stopPropagation();
+$('snd').onclick=()=>{muted=!muted;audio();$('snd').textContent=muted?'Sound off':'Sound on'};
+$('mode').onpointerdown=e=>e.stopPropagation();
+$('mode').onchange=e=>{mode=e.target.value;paint()};
+const flat=new THREE.OrthographicCamera(-1,1,1,-1,.1,200);
+const pts=new Map();
+view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+view.onpointerup=view.onpointercancel=e=>pts.delete(e.pointerId);
+view.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;
+ if(pts.size==2){const q=[...pts.values()].find(p=>p!=o);dist*=Math.hypot(o.clientX-q.clientX,o.clientY-q.clientY)/(Math.hypot(e.clientX-q.clientX,e.clientY-q.clientY)||1)}
+ else{let a=e.clientX-o.clientX,b=e.clientY-o.clientY;if(document.body.classList.contains('spin'))[a,b]=[b,-a];yaw-=a*.01;pit=Math.max(-.6,Math.min(1.3,pit+b*.01))}
+ dist=Math.max(9,Math.min(45,dist));pts.set(e.pointerId,e)};
+view.onwheel=e=>{dist=Math.max(9,Math.min(45,dist+e.deltaY*.02))};
+let last=0;
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(run){const idle=['rot','rad','aero'].includes(S.type)?500:S.type=='ev'?0:S.type=='old'?180:900;
+  if(gear){kmh=Math.max(0,kmh+((rpm<S.limit?thr*torque()/K[gear]*.6:0)-(thr?.4:3)-kmh*kmh*.00005)*dt);rpm+=(Math.max(idle+(gear<2?thr*1500:0),kmh/K[gear]*1000)-rpm)*Math.min(1,dt*8)}
+  else{kmh=Math.max(0,kmh-4*dt);rpm+=(idle+thr*(S.limit-idle)-rpm)*dt*S.fly}temp+=(85+Math.max(0,torque()*rpm*thr/7127-250)*.15*(S.cool=='1'?.25:1)-temp)*dt*.25;ang+=rpm/1000*5*dt;
+  const f=running();stress=f?stress+dt:Math.max(0,stress-dt);
+  if(f&&stress>f[1]*12)boom([f[0],f[2]],!bad);else if(f)say(`Something sounds wrong. Damage ${Math.round(stress/(f[1]*12)*100)}%. ${bad?'Stop and check your parts.':'Back off the throttle!'}`,true);else say('Running smoothly.');
+  pose();eng.position.y=Math.sin(now*.08)*(f?.08:.015)}
+ if(seize){const s=seize;s.t+=dt;const k=Math.max(0,1-s.t/s.d);ang+=s.sp*k*k*dt*(1+.8*Math.sin(s.t*35));rpm=s.r*k*k*k;eng.rotation.x=Math.sin(s.t*55)*.09*k;pose();if(s.stage<1&&s.t>.5||s.stage==1&&s.t>1.2){s.stage++;spread(s)}if(!k)seize=null}
+ sound();
+ fire.forEach(f=>{const u=f.userData;if(u.v){u.v.y-=15*dt;f.position.addScaledVector(u.v,dt);f.rotation.x+=dt*8;if(f.position.y<-3){f.position.y=-3;u.v.set(0,0,0)}return}u.age+=dt;f.visible=u.age>0&&u.age<2;if(f.visible){f.position.y+=dt*1.6;f.position.x+=Math.sin(u.age*4)*dt*.4;f.scale.setScalar(1+u.age*1.5);f.material.opacity=.45*(1-u.age/2)}});
+ if($('r')){const t=run?torque()*(.25+.75*thr):0,hp=Math.round(t*rpm/7127);peak=Math.max(peak,hp);$('r').textContent=Math.round(rpm);$('h').textContent=hp;$('t').textContent=Math.round(t);$('p').textContent=peak;$('gr').textContent=gear||'N';$('sp').textContent=Math.round(kmh);$('spec').textContent=S.type=='ev'?`Electric drive, ${Math.round(temp)} °C`:`${disp().toFixed(1)} L, compression ${cr().toFixed(1)}:1, coolant ${Math.round(temp)} °C`}
+ const w=view.clientWidth,h=view.clientHeight;
+ if(R.domElement.width!=Math.floor(w*R.getPixelRatio())||R.domElement.height!=Math.floor(h*R.getPixelRatio())){R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ const d=dist*Math.max(1,1.1/cam.aspect);
+ cam.position.set(d*Math.cos(pit)*Math.sin(yaw),2+d*Math.sin(pit),d*Math.cos(pit)*Math.cos(yaw));cam.lookAt(0,2,0);
+ if(mode=='side'||mode=='front'){const H=dist*.3*Math.max(1,1/cam.aspect);flat.left=-H*cam.aspect;flat.right=H*cam.aspect;flat.top=H;flat.bottom=-H;flat.updateProjectionMatrix();flat.position.set(mode=='front'?40:0,2.5,mode=='side'?40:0);flat.lookAt(0,2.5,0);R.render(sc,flat)}
+ else R.render(sc,cam);requestAnimationFrame(loop);
+}
+const hud=document.createElement('div');hud.id='hud';hud.innerHTML='<div class="n"><div><b id="r">0</b><small>rpm</small></div><div><b id="h">0</b><small>hp</small></div><div><b id="t">0</b><small>Nm</small></div><div><b id="sp">0</b><small>km/h</small></div><div><b id="gr">N</b><small>gear</small></div></div><div class="c"><input type="range" id="thr" max="100" value="0" aria-label="Throttle"><button id="dn">−</button><button id="up">+</button></div><div class="s">Peak <span id="p">0</span> hp. <span id="spec"></span></div>';
+$('msg').after(hud);hud.querySelector('.c').prepend($('go'));
+$('thr').oninput=e=>thr=e.target.value/100;$('up').onclick=()=>shift(1);$('dn').onclick=()=>shift(-1);
+const bar=document.createElement('div');bar.id='bar';view.append(bar);bar.onpointerdown=e=>e.stopPropagation();
+const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);bar.append(b)};
+bar.append($('mode'),$('snd'));
+let wide=false;const fit=()=>{document.body.classList.toggle('land',wide||innerWidth>innerHeight);document.body.classList.toggle('spin',wide&&innerHeight>innerWidth)};
+mk('Horizontal',b=>{wide=!wide;b.textContent=wide?'Vertical':'Horizontal';fit()});
+const sl=document.createElement('button');sl.id='sl';sl.textContent='Options';view.append(sl);let mb,x0=0;
+const menu=hide=>{document.body.classList.toggle('full',hide);mb.textContent=hide?'Show menu':'Hide menu'},along=e=>document.body.classList.contains('spin')?e.clientY:e.clientX;
+mk('Hide menu',b=>{mb=b;menu(!document.body.classList.contains('full'))});mb=bar.lastChild;
+sl.onpointerdown=e=>{e.stopPropagation();x0=along(e);sl.setPointerCapture(e.pointerId)};sl.onpointerup=e=>{e.stopPropagation();const d=along(e)-x0;menu(Math.abs(d)<15?!document.body.classList.contains('full'):d>0)};
+addEventListener('resize',fit);fit();
+ui();build();requestAnimationFrame(loop);
+(()=>{const st=document.createElement('style');st.textContent='#dr{position:fixed;top:100px;bottom:60px;right:0;width:200px;background:var(--panel);border:1px solid var(--mute);z-index:8;transform:translateX(100%);transition:transform .25s;font-size:13px}#dr.on{transform:none}#tb{position:absolute;right:100%;top:40%;writing-mode:vertical-rl;background:var(--hot);color:#17232e;border:0;padding:6px 2px;font-size:10px;touch-action:none}#db{height:100%;overflow:auto;padding:8px}#db i{display:block;height:6px;background:var(--hot);margin:1px 0 6px}#db span{display:inline-block;width:25%;text-align:center;padding:3px 0;font-size:11px}';document.head.append(st);
+ const dr=document.createElement('div');dr.id='dr';dr.innerHTML='<button id="tb">Gauges</button><div id="db"></div>';document.body.append(dr);
+ let sx=null;const tb=$('tb');tb.onpointerdown=e=>{sx=document.body.classList.contains('spin')?e.clientY:e.clientX;tb.setPointerCapture(e.pointerId)};tb.onpointerup=e=>{const d=(document.body.classList.contains('spin')?e.clientY:e.clientX)-sx;dr.classList.toggle('on',Math.abs(d)<15?!dr.classList.contains('on'):document.body.classList.contains('land')?d>0:d<0)};
+ const N=['Intake','Squeeze','Power','Exhaust'],C=['#4aa3df','#b08ae0','#ff8a1e','#8a949c'],bar=(n,v,max,u)=>`${n}: ${Math.round(v)}${u}<i style="width:${Math.min(100,v/max*100)}%;background:${v/max>.8?'#c62f21':'#f2b705'}"></i>`;
+ let oil=20;
+ setInterval(()=>{const load=run?rpm/S.limit:0,p=psi();
+  oil+=((run?temp+load*30:20)-oil)*.01;const egt=run?250+thr*450+load*150+p*6:20;
+  if(run&&S.type!='ev'){const r={Pistons:cr()/10*thr*(1+p/8),Rings:load*(1+p/10)/[1,1.7,3][S.rmat],'Bearings':load*load*(S.pan=='shallow'?2.5:1),Valves:load*(1+ +S.cam*.6),'Head gasket':Math.max(0,temp-90)/8+p*thr/12,'Timing drive':load*.4};for(const k in r)wear[k]=Math.min(100,(wear[k]||0)+r[k]*.05)}
+  const W=Object.entries(wear).sort((a,b)=>b[1]-a[1]),f=run&&running();
+  $('db').innerHTML='<b>Combustion cycle</b>'+cyl.map((c,i)=>{const k=Math.floor(c.cyc)%4;return`<div>Cyl ${i+1}<br>${N.map((n,j)=>`<span style="${j==k?'background:'+C[j]+';color:#000':''}">${n}</span>`).join('')}</div>`}).join('')+
+  '<b>Heat</b><br>'+bar('Coolant',run?temp:20,120,' °C')+bar('Oil',oil,150,' °C')+bar('Exhaust',egt,950,' °C')+
+  '<b>Wear (fastest first)</b><br>'+(f?`<div style="color:var(--bad)">Damaging now: ${f[2].join(', ')} ${Math.round(stress/(f[1]*12)*100)}%</div>`:'')+(W.length?W.map(([k,v])=>bar(k,v,100,'%')).join(''):'Start the engine to see wear.')},120)})();
+</script></body></html>
